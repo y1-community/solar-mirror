@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-11-29T11:27:48Z",
+  "generated_at": "2026-11-29T19:18:55Z",
   "source_repo": "thesolarproject/solar",
   "source_fallback_repo": "",
   "mirror_repo": "y1-community/solar-mirror",
@@ -13299,7 +13299,7 @@
     "path": "README.md",
     "source_path": "README.md",
     "source_name": "README.md",
-    "source_url": "https://github.com/thesolarproject/solar/blob/main/README.md",
+    "source_url": "https://github.com/y1-community/solar/blob/main/README.md",
     "url": "https://raw.githubusercontent.com/y1-community/solar-mirror/main/README.md"
   }
 }
