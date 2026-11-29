@@ -4540,13 +4540,7 @@ public class MainActivity extends Activity {
             Debug383b4eLog.log(this, "MainActivity.onCreate", "after home prefs migrate", "A", dbg);
         } catch (Exception ignored) {}
         // #endregion
-        clockHandler.post(new Runnable() {
-            @Override
-            public void run() {
-                try { restorePlaybackQueue(); } catch (Exception ignored) {}
-            }
-        });
-        try { scheduleStartupMountRetry(); } catch (Exception e) {}
+        try { restorePlaybackQueueAtStartup(); } catch (Exception e) {}
         try { scheduleStartupUpdateNudge(); } catch (Exception e) {}
         try { WirelessAdbEnabler.checkAndRandomizeAdbId(this); } catch (Exception e) {}
         try {
@@ -6648,6 +6642,44 @@ public class MainActivity extends Activity {
         }
         states.addState(new int[] {}, norm);
         return states;
+    }
+
+    /** 2026-10-03 — Shared state for {@link #getY1ListRowStateBackground}; rebuilt when size/kind change. */
+    private android.graphics.drawable.Drawable.ConstantState y1ListRowBgState;
+    private int y1ListRowBgKey = Integer.MIN_VALUE;
+
+    /**
+     * 2026-10-03 — Library ListView row background: lights on selected, pressed, or focused.
+     * Layman: Artists/Albums rows show the blue bar on the row the wheel is on.
+     * Technical: {@link Y1RowChromePolicy#listRowChromeStates()}; one ConstantState shared by
+     * every row (newDrawable per view), so binds never rebuild bitmaps.
+     */
+    private android.graphics.drawable.Drawable getY1ListRowStateBackground(int widthPx, int rowKind) {
+        int key = widthPx * 31 + rowKind;
+        if (y1ListRowBgState == null || y1ListRowBgKey != key) {
+            android.graphics.drawable.StateListDrawable states =
+                    new android.graphics.drawable.StateListDrawable();
+            android.graphics.drawable.Drawable sel = getY1RowBackground(true, widthPx, rowKind);
+            int[][] chrome = Y1RowChromePolicy.listRowChromeStates();
+            for (int i = 0; i < chrome.length; i++) {
+                states.addState(chrome[i], sel);
+            }
+            states.addState(new int[] {}, getY1RowBackground(false, widthPx, rowKind));
+            y1ListRowBgState = states.getConstantState();
+            y1ListRowBgKey = key;
+        }
+        return y1ListRowBgState.newDrawable(getResources());
+    }
+
+    /** 2026-10-03 — Apply the library-row background once per recycled view. */
+    private void applyY1ListRowBackground(View row, int widthPx, int rowKind) {
+        android.graphics.drawable.Drawable bg = row.getBackground();
+        int key = widthPx * 31 + rowKind;
+        if (bg != null && y1ListRowBgState != null && y1ListRowBgKey == key
+                && bg.getConstantState() == y1ListRowBgState) {
+            return;
+        }
+        row.setBackground(getY1ListRowStateBackground(widthPx, rowKind));
     }
 
     private void refreshBatteryStatus() {
@@ -13424,29 +13456,50 @@ public class MainActivity extends Activity {
         changeScreen(state);
     }
 
+    /**
+     * 2026-11-29 — Bluetooth hand-off, now the same route Y2-Rockbox Beta V2 qualifies.
+     * Layman: open Android's own Bluetooth screen (pair, connect, forget) instead of a Solar
+     * copy of it — exactly what Rockbox's Settings > Bluetooth does on this hardware.
+     * Tech: three rungs, first that works wins — (1) plain {@code ACTION_BLUETOOTH_SETTINGS}
+     * Intent, (2) root {@code am start} (Rockbox's {@code bluetooth_settings_func()} command,
+     * survives a pm-disabled/unexported Settings), (3) Solar's own BT screen so the row never
+     * dead-ends. Was: Intent plus WIRELESS_SETTINGS consolation and a failure toast.
+     * Reversal: delete the am/STATE_BLUETOOTH rungs.
+     */
     private void openAndroidBluetoothSettings() {
         // 2026-08-05 — Y1/Y2 ROMs ship com.android.settings disabled (kiosk) or a lab session
-        // pm-disables it, so Settings.ACTION_BLUETOOTH_SETTINGS can never resolve and the
-        // experiment-off path dead-ends. Solar has root on Y1/Y2 — re-enable before firing.
+        // pm-disables it, so Settings.ACTION_BLUETOOTH_SETTINGS can never resolve.
+        // Solar has root on Y1/Y2 — re-enable before firing.
         // Reversal: drop ensureAndroidSettingsEnabled(); stock resolvable Settings only.
         ensureAndroidSettingsEnabled();
+        isIntentionalFocusLoss = true;
+        beginExternalInputHandoff();
         Intent intent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            isIntentionalFocusLoss = true;
-            beginExternalInputHandoff();
             startActivity(intent);
+            return;
         } catch (Exception first) {
-            try {
-                Intent fallback = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
-                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(fallback);
-            } catch (Exception second) {
-                isIntentionalFocusLoss = false;
-                endExternalInputHandoff();
-                Toast.makeText(this, getString(R.string.apps_launch_failed), Toast.LENGTH_SHORT).show();
-            }
+            // No resolvable Bluetooth activity — try the Rockbox shell route below.
         }
+        // 2026-11-29 — Rockbox route: the exact shell command rockbox-y1 runs from its
+        // Settings menu (apps/menus/main_menu.c: bluetooth_settings_func). Running it through
+        // root gets past a disabled/aliased Settings entry that blocks the Intent above.
+        if (RootShell.run("am start -a android.settings.BLUETOOTH_SETTINGS")) {
+            return;
+        }
+        try {
+            Intent fallback = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(fallback);
+            return;
+        } catch (Exception second) {
+            // Stock Settings genuinely absent — fall through to Solar's own screen.
+        }
+        // Last resort: Solar's in-app Bluetooth list (power toggle + paired/discovered devices).
+        isIntentionalFocusLoss = false;
+        endExternalInputHandoff();
+        openScreenWithReturn(STATE_BLUETOOTH);
     }
 
     /**
@@ -21298,7 +21351,8 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         if (RowKeys.DT_HOUR.equals(rowKey)) return String.format(Locale.US, "%02d", dtHour);
         if (RowKeys.DT_MINUTE.equals(rowKey)) return String.format(Locale.US, "%02d", dtMinute);
         if (RowKeys.LANG_SYSTEM.equals(rowKey)) return "";
-        if (RowKeys.LANG_EN.equals(rowKey) || RowKeys.LANG_KO.equals(rowKey)) return "";
+        if (RowKeys.LANG_EN.equals(rowKey) || RowKeys.LANG_KO.equals(rowKey)
+                || RowKeys.LANG_ES.equals(rowKey)) return "";
         if (RowKeys.USB_AUTO_CONNECT.equals(rowKey)) return stateOnOff(prefs.getBoolean("usb_auto_connect", false));
         if (RowKeys.USB_SUPPRESS_PROMPT.equals(rowKey)) {
             return stateOnOff(prefs.getBoolean(PREF_USB_SUPPRESS_CONNECT_PROMPT,
@@ -23548,9 +23602,10 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         if (minutes <= 0) return;
 
         // Don't shut down if media is playing
-        boolean playing = false;
-        try { playing = mediaPlayer != null && mediaPlayer.isPlaying(); } catch (Exception ignored) {}
-        if (playing) {
+        // 2026-10-05 — Was: mediaPlayer.isPlaying() only — false under SolarTransport (gapless),
+        // podcast/music IJK, FM, internet radio and video, so the Y1 powered off mid-song after
+        // N idle minutes. Reversal: restore the mediaPlayer-only check.
+        if (isAnyPlaybackKeepingAwake()) {
             // Media is playing — reset timer so shutdown won't happen immediately after playback stops
             resetInactivityTimer();
             return;
@@ -23563,6 +23618,36 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         if (idleMs >= InactivityShutdownConfig.shutdownDelayMs(minutes)) {
             performInactivityShutdown();
         }
+    }
+
+    /**
+     * True when any engine is making sound — idle auto power-off must wait.
+     * Layman: if music, radio, a podcast or a video is playing, the player is "in use".
+     * Technical: ownership ladder ({@link #isActiveAudioPlaying}) + engines outside it.
+     * 2026-10-05
+     */
+    private boolean isAnyPlaybackKeepingAwake() {
+        boolean active = false, mp = false, fm = false, netRadio = false, video = false;
+        try { active = isActiveAudioPlaying(); } catch (Exception ignored) {}
+        try { mp = mediaPlayer != null && mediaPlayer.isPlaying(); } catch (Exception ignored) {}
+        if (mediaSuite != null) {
+            try { fm = mediaSuite.fmEngine() != null && mediaSuite.fmEngine().isAudioPlaying(); }
+            catch (Exception ignored) {}
+            try {
+                netRadio = mediaSuite.internetRadioPlayer() != null
+                        && mediaSuite.internetRadioPlayer().isPlaying();
+            } catch (Exception ignored) {}
+            try { video = mediaSuite.isVideoPlaying(); } catch (Exception ignored) {}
+        }
+        return isAnyPlaybackKeepingAwakeForTest(active, mp, fm, netRadio, video);
+    }
+
+    /** Host-testable: any audible engine blocks idle shutdown. 2026-10-05 */
+    static boolean isAnyPlaybackKeepingAwakeForTest(
+            boolean activeAudioPlaying, boolean mediaPlayerPlaying,
+            boolean fmPlaying, boolean internetRadioPlaying, boolean videoPlaying) {
+        return activeAudioPlaying || mediaPlayerPlaying || fmPlaying
+                || internetRadioPlaying || videoPlaying;
     }
 
     private void migrateInactivityShutdownPrefs() {
@@ -25425,7 +25510,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                             }
                         }
                         if (missing > 0) {
-                            scheduleStartupMountRetry();
+                            armStartupMountRetry();
                         }
                         if (connectedA2dpAddress != null && avrcpTrackInfoWriter != null) {
                             avrcpTrackInfoWriter.ensureReady();
@@ -28945,9 +29030,34 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         persistPlaybackQueue();
     }
 
-    private void restorePlaybackQueue() {
-        PlayQueue q = new PlayQueue();
-        if (!PlayQueueStore.restore(getApplicationContext(), q) || q.isEmpty()) return;
+    /**
+     * Cold-start queue restore: parse + missing-file scan off the UI thread, apply on it.
+     * Layman: reading the saved queue no longer freezes startup.
+     * 2026-10-05 — Was: clockHandler.post(restorePlaybackQueue) + scheduleStartupMountRetry(), both
+     * on the UI thread — play_queue.json parsed twice and every queued path stat'ed on SD
+     * (822 tracks ≈ 1.4 s cold on Y1). Skips the apply if a queue was started meanwhile.
+     * Reversal: restore those two calls in onCreate.
+     */
+    private void restorePlaybackQueueAtStartup() {
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final PlayQueue q = new PlayQueue();
+                final boolean hasDisk = PlayQueueStore.restore(app, q) && !q.isEmpty();
+                final int missing = PlayQueueStore.countMissingPaths(app);
+                runOnUiThreadSafe(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (hasDisk && !playback.hasAnyQueue()) applyRestoredPlaybackQueue(q);
+                        if (missing > 0) armStartupMountRetry();
+                    }
+                });
+            }
+        }, "SolarQueueRestore").start();
+    }
+
+    private void applyRestoredPlaybackQueue(PlayQueue q) {
         playback.restoreQueueState(q.items(), q.index());
         syncNowPlayingHomeVisibility();
         refreshRestoredQueuePreview();
@@ -29033,8 +29143,11 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         }
     }
 
-    private void scheduleStartupMountRetry() {
-        if (PlayQueueStore.countMissingPaths(getApplicationContext()) <= 0) return;
+    /**
+     * Start the mount retry loop when the caller already knows paths are missing.
+     * 2026-10-05 — Was scheduleStartupMountRetry(): recounted missing paths on the UI thread first.
+     */
+    private void armStartupMountRetry() {
         startupMountRetryAttempt = 0;
         startupMountHandler.removeCallbacks(startupMountRetryRunnable);
         startupMountHandler.postDelayed(startupMountRetryRunnable, STARTUP_MOUNT_RETRY_INTERVAL_MS);
@@ -36404,6 +36517,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         final String current = prefs.getString(LocaleHelper.PREF_LOCALE, LocaleHelper.LOCALE_SYSTEM);
         addLanguageOption(RowKeys.LANG_SYSTEM, LocaleHelper.LOCALE_SYSTEM, current);
         addLanguageOption(RowKeys.LANG_EN, "en", current);
+        addLanguageOption(RowKeys.LANG_ES, "es", current);
         // ponytail: Korean hidden until wheel keyboard supports Hangul input
 
         if (containerSettingsItems.getChildCount() > 1) {
@@ -37112,16 +37226,18 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
             containerSettingsItems.addView(btnServerMenu);
         }
 
+        // 2026-11-29 — Settings > Connections > Bluetooth now always opens Android Bluetooth
+        // Settings, the route Y2-Rockbox Beta V2 proved for pairing / A2DP / controls /
+        // disconnect / reconnect. Layman: the row shows the system Bluetooth screen Rockbox
+        // shows, not Solar's look-alike list. Tech: openAndroidBluetoothSettings() falls back
+        // to root `am start`, then to STATE_BLUETOOTH, so it never dead-ends.
+        // Was: BluetoothExperiment ? STATE_BLUETOOTH : Android settings. Reversal: that branch.
         LinearLayout btnBtMenu = createSettingsRow(RowKeys.BLUETOOTH_SETUP, R.string.settings_bluetooth_setup, true);
         btnBtMenu.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (BluetoothExperiment.isEnabled(prefs)) {
-                    openScreenWithReturn(STATE_BLUETOOTH);
-                } else {
-                    openAndroidBluetoothSettings();
-                }
                 clickFeedback();
+                openAndroidBluetoothSettings();
             }
         });
         containerSettingsItems.addView(btnBtMenu);
@@ -41616,7 +41732,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
     }
 
     private boolean agentCanRunSu() {
-        for (String su : new String[] {"/system/xbin/su", "/system/bin/su", "su"}) {
+        for (String su : SuPaths.available()) {
             Process p = null;
             try {
                 p = Runtime.getRuntime().exec(new String[] {su, "-c", "id"});
@@ -41631,7 +41747,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
 
     private boolean agentRunSu(String command) {
         if (command == null || command.trim().isEmpty()) return false;
-        for (String su : new String[] {"/system/xbin/su", "/system/bin/su", "su"}) {
+        for (String su : SuPaths.available()) {
             Process process = null;
             try {
                 process = Runtime.getRuntime().exec(new String[] {su, "-c", command});
@@ -46564,18 +46680,14 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
             final int rowW = y1ActiveRowWidthPx();
             btn.setText(getString(R.string.browser_search_ellipsis));
             // 2026-07-20 — StateListDrawable once (was setBackground every focus — Y1 music lag).
-            if (!(btn.getBackground() instanceof android.graphics.drawable.StateListDrawable)) {
-                btn.setBackground(getY1RowStateBackground(rowW, rowKind));
-            }
+            applyY1ListRowBackground(btn, rowW, rowKind);
             btn.setSelected(btn.hasFocus());
             ThemeManager.applyThemedTextStyle(btn, btn.hasFocus()
                     ? y1RowTextColorSelected(rowKind) : y1RowTextColorNormal(rowKind));
             btn.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override
                 public void onFocusChange(View v, boolean hasFocus) {
-                    if (!(btn.getBackground() instanceof android.graphics.drawable.StateListDrawable)) {
-                        btn.setBackground(getY1RowStateBackground(rowW, rowKind));
-                    }
+                    applyY1ListRowBackground(btn, rowW, rowKind);
                     btn.setSelected(hasFocus);
                     ThemeManager.applyThemedTextStyle(btn, hasFocus
                             ? y1RowTextColorSelected(rowKind) : y1RowTextColorNormal(rowKind));
@@ -46677,9 +46789,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
             final int rowKind = Y1_ROW_ITEM;
             final int rowW = y1ActiveRowWidthPx();
             // 2026-07-20 — StateListDrawable once + setSelected (home/settings parity).
-            if (!(btn.getBackground() instanceof android.graphics.drawable.StateListDrawable)) {
-                btn.setBackground(getY1RowStateBackground(rowW, rowKind));
-            }
+            applyY1ListRowBackground(btn, rowW, rowKind);
             ThemeManager.applyThemedTextStyle(btn, y1RowTextColorNormal(rowKind));
             // 2026-07-21 — selected|focused (mid-spin without requestFocus). Was: hasFocus only.
             boolean catLit = ListWheelChromePolicy.rowHighlighted(
@@ -46693,9 +46803,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
             btn.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override
                 public void onFocusChange(View v, boolean hasFocus) {
-                    if (!(btn.getBackground() instanceof android.graphics.drawable.StateListDrawable)) {
-                        btn.setBackground(getY1RowStateBackground(rowW, rowKind));
-                    }
+                    applyY1ListRowBackground(btn, rowW, rowKind);
                     boolean lit = ListWheelChromePolicy.rowHighlighted(
                             listVirtualSongs != null
                                     && listVirtualSongs.getSelectedItemPosition() == position,
@@ -47491,6 +47599,22 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
     }
 
     /**
+     * Song sort for a SEGMENTED song list — same prefs as {@link #sortSongItems} in RAM mode.
+     * Album drills use the album-track sort; RECENT keeps date order (−1 = SQL default).
+     * 2026-10-05
+     */
+    private int segmentedSongSortFor(String qType) {
+        if ("ALBUM".equals(qType) || "ARTIST_ALBUM".equals(qType)) {
+            return libraryBrowsePrefs.albumSongSort();
+        }
+        if ("ALL".equals(qType) || "ARTIST".equals(qType) || "GENRE".equals(qType)
+                || "YEAR".equals(qType)) {
+            return libraryBrowsePrefs.songSort();
+        }
+        return -1;
+    }
+
+    /**
      * 2026-07-20 — SQLite → SongItem page (BG only). File checks stay off the UI thread.
      * Layman: read this chunk of the catalog from the library database.
      */
@@ -47498,22 +47622,25 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
             String qType, String qValue, String qArtist, int offset, int bs) {
         MusicLibraryStore store = MusicLibraryStore.getInstance(this);
         java.util.List<MusicLibraryStore.Track> page;
+        // 2026-10-05 — Drills honour the sort prefs (was a fixed album/track ORDER BY).
+        final int sort = segmentedSongSortFor(qType);
         if ("ARTIST".equals(qType)) {
-            page = store.loadTracksByArtist(qValue, offset, bs);
+            page = store.loadTracksByArtist(qValue, offset, bs, sort);
         } else if ("ALBUM".equals(qType)) {
-            page = store.loadTracksByAlbum(qValue, offset, bs);
+            page = store.loadTracksByAlbum(qValue, offset, bs, sort);
         } else if ("ARTIST_ALBUM".equals(qType)) {
-            page = store.loadTracksByArtistAlbum(qArtist, qValue, offset, bs);
+            page = store.loadTracksByArtistAlbum(qArtist, qValue, offset, bs, sort);
         } else if ("GENRE".equals(qType)) {
             // 2026-07-20 — SEGMENTED Genre drill pages.
-            page = store.loadTracksByGenre(qValue, offset, bs);
+            page = store.loadTracksByGenre(qValue, offset, bs, sort);
         } else if ("YEAR".equals(qType)) {
-            page = store.loadTracksByYear(qValue, offset, bs);
+            page = store.loadTracksByYear(qValue, offset, bs, sort);
         } else if ("RECENT".equals(qType)) {
             // 2026-07-20 — SEGMENTED Recently Added: mtime DESC pages (not path order).
             page = store.loadRangeByMtimeDesc(offset, bs);
         } else {
-            page = store.loadRange(offset, bs);
+            // 2026-10-05 — All Songs honours lib_song_sort (was path order regardless of the cycle).
+            page = store.loadRange(offset, bs, sort);
         }
         // Keep DB OFFSET indices 1:1 with block slots (null/missing → placeholder, not shrink).
         java.util.ArrayList<SongItem> rows = new java.util.ArrayList<SongItem>(page.size());
@@ -47689,7 +47816,10 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         final String qValue = songListSegmentedQueryValue != null ? songListSegmentedQueryValue : "";
         final String qArtist = songListSegmentedQueryArtist != null ? songListSegmentedQueryArtist : "";
 
-        java.util.List<File> files = collectTracksForQuerySegmented(qType, qValue, qArtist);
+        // 2026-10-05 — Same order as the visible pages, or dataIndex lands on a different song.
+        // Reversal: 3-arg collect (SQL default order).
+        java.util.List<File> files = collectTracksForQuerySegmented(qType, qValue, qArtist,
+                segmentedSongSortFor(qType));
         if (files == null || files.isEmpty()) {
             SongItem s = songBrowseSegments.get(dataIndex);
             if (s != null && s.file != null) {
@@ -48037,6 +48167,12 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
      */
     private java.util.List<File> collectTracksForQuerySegmented(
             String type, String value, String artistForAlbum) {
+        return collectTracksForQuerySegmented(type, value, artistForAlbum, -1);
+    }
+
+    /** songSort ≥ 0: same order as the visible list (play queue); −1: SQL default. 2026-10-05 */
+    private java.util.List<File> collectTracksForQuerySegmented(
+            String type, String value, String artistForAlbum, int songSort) {
         java.util.ArrayList<File> out = new java.util.ArrayList<File>();
         MusicLibraryStore store = MusicLibraryStore.getInstance(this);
         final int page = MusicLibraryStore.DEFAULT_PAGE_SIZE;
@@ -48044,19 +48180,19 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         while (true) {
             java.util.List<MusicLibraryStore.Track> rows;
             if ("ARTIST".equals(type)) {
-                rows = store.loadTracksByArtist(value, offset, page);
+                rows = store.loadTracksByArtist(value, offset, page, songSort);
             } else if ("ALBUM".equals(type)) {
-                rows = store.loadTracksByAlbum(value, offset, page);
+                rows = store.loadTracksByAlbum(value, offset, page, songSort);
             } else if ("ARTIST_ALBUM".equals(type)) {
-                rows = store.loadTracksByArtistAlbum(artistForAlbum, value, offset, page);
+                rows = store.loadTracksByArtistAlbum(artistForAlbum, value, offset, page, songSort);
             } else if ("GENRE".equals(type)) {
                 // 2026-07-20 — SEGMENTED Genre collect pages (was empty break).
-                rows = store.loadTracksByGenre(value, offset, page);
+                rows = store.loadTracksByGenre(value, offset, page, songSort);
             } else if ("YEAR".equals(type)) {
-                rows = store.loadTracksByYear(value, offset, page);
+                rows = store.loadTracksByYear(value, offset, page, songSort);
             } else if ("ALL".equals(type)) {
                 // Avoid whole-library File materialization — callers should not use ALL under SEGMENTED.
-                rows = store.loadRange(offset, page);
+                rows = store.loadRange(offset, page, songSort);
             } else {
                 break;
             }
@@ -56128,7 +56264,9 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         if (!keepReachStreamHandoffForScreen(to)) {
             progressHandler.removeCallbacks(reachGrowingEdgePoll);
         }
-        fastScrollHandler.removeCallbacks(hideFastScrollTask);
+        // 2026-10-03 — Hide, not just cancel the hide: a letter shown <800ms before a screen switch
+        // (e.g. pick a song → Now Playing) stayed stuck over the new screen. Was removeCallbacks only.
+        hideFastScrollLetter();
         if (to == STATE_BROWSER) {
             cancelReachDownloadIfAny(false);
         }
@@ -60931,7 +61069,9 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                     if (event != null && !WheelNavPolicy.acceptNotch(
                             event.getAction(), event.getRepeatCount(), wheelKeyHeld)) {
                         // #region agent log
-                        try {
+                        // 2026-10-05 — Gate on ENABLED (compile-time false → block removed). Was: JSON built
+                        // every dropped wheel event even with the logger off. Reversal: drop the if.
+                        if (Debug9cd8d5Log.ENABLED) try {
                             org.json.JSONObject d = new org.json.JSONObject();
                             d.put("repeat", event.getRepeatCount());
                             d.put("key", keyCode);
@@ -60958,7 +61098,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                     if (isPreReverseWheelCatchup(event, direction)) {
                         // Leftover old-direction ticks behind a reverse we already honored.
                         // #region agent log
-                        try {
+                        if (Debug9cd8d5Log.ENABLED) try {
                             org.json.JSONObject d = new org.json.JSONObject();
                             d.put("dir", direction);
                             Debug9cd8d5Log.log(this, "MainActivity.listWheel",
@@ -60989,7 +61129,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                     if (faStale) {
                         hardStopListWheel();
                         // #region agent log
-                        try {
+                        if (Debug9cd8d5Log.ENABLED || DebugFa8512Log.ENABLED) try {
                             org.json.JSONObject d = new org.json.JSONObject();
                             d.put("ageMs", faAge);
                             d.put("dir", direction);
@@ -61018,9 +61158,11 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                     }
                     // #region agent log
                     // Sparse: only interesting coast signals (age/vel/ghost/multi-step).
-                    if (faAge > 60L || wheelResult.rowSteps > 1
+                    // 2026-10-05 — listCount >= 500 made this fire on every tick in big libraries
+                    // with both loggers off; gate on ENABLED. Reversal: drop the ENABLED clause.
+                    if ((Debug9cd8d5Log.ENABLED || DebugFa8512Log.ENABLED) && (faAge > 60L || wheelResult.rowSteps > 1
                             || wheelResult.velocity > 2f || listWheelCoalescer.pendingDepth() > 0
-                            || listCount >= 500) {
+                            || listCount >= 500)) {
                         try {
                             org.json.JSONObject d = new org.json.JSONObject();
                             d.put("ageMs", faAge);
