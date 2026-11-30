@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated_at": "2026-11-30T02:38:36Z",
+  "generated_at": "2026-11-30T09:44:52Z",
   "source_repo": "thesolarproject/solar",
   "source_fallback_repo": "",
   "mirror_repo": "y1-community/solar-mirror",
@@ -67,6 +67,290 @@
     }
   ],
   "releases": [
+    {
+      "tag": "20261130-0343",
+      "title": "Portable Flashing Package: 20261130-0343",
+      "source_title": "20261130-0343",
+      "source_url": "https://github.com/thesolarproject/solar/releases/tag/20261130-0343",
+      "source_fallback_url": "",
+      "published_at": "2026-11-30T03:55:19Z",
+      "prerelease": false,
+      "source_notes": "> **Solar** is a custom firmware and launcher for the Innioasis Y1 \u2014 a full interface replacement with podcast downloads, a global quick menu, **Reach** (Deezer + Soulseek), **Stem Player** (stem separation powered by [Lalal.ai](https://www.lalal.ai)), Y1 theme support, and **Rockbox-Y1** on the same ROM (switch without reboot).\n\n### Features\n\n- \ud83c\udf9b\ufe0f **Stem Player** \u2014 Gen1-style vocal/drums/bass/melody mixing on the wheel; separate local tracks with **Lalal.ai** stem separation (cache local stems; mash up 1\u20133 songs)\n- \ud83c\udfb5 **Reach** \u2014 search, play and download music from Deezer and Soulseek\n- \ud83c\udf99\ufe0f **Podcasts** \u2014 search and download episodes to your Y1 over the internet\n- \u26a1 **Quick menu** \u2014 global context menu for playback, queue, Wi\u2011Fi, Bluetooth, and more\n- \ud83c\udfa8 **Y1 themes** \u2014 install and apply themes from the original Y1 firmware\n- \ud83d\udd0a **Rockbox-Y1** \u2014 co-installed; switch launchers from Settings (no reboot)\n\n## Assets\n\n- `app-release.apk` \u2014 signed Solar launcher\n- `rom.zip` \u2014 Y1 type A ATA firmware (2.0.0+, MT6572, SP Flash Tool included)\n- `rom_type_b.zip` \u2014 Y1 type B ATA firmware (before 2.0.0, MT6572, SP Flash Tool included)\n- `rom_y2.zip` \u2014 Y2 ATA firmware (MT6582, desparsed ext4, permissive root)\n- `rom_a5.zip` \u2014 Timmkoo A5 ATA firmware (MT6572, A5 keylayouts, family pin, SP Flash Tool included, no Rockbox bake)\n\n## Recent commits\n\n- 2d591f2 emulator\n- 9963882 Bump stable version for next release.\n- da799aa bro\n- c8c64b6 Bump stable version for next release.\n- 00a14c4 Merge origin/main: keep the local version bump on the conflict.\n- 4d69e93 bro\n- 1c57098 bluetooth fix 1\n- 1d4c4b4 Bump stable version for next release.\n- 008e637 fix 1 of issue #90\n- d3dae00 Bump stable version for next release.\n",
+      "assets": [
+        {
+          "name": "rom-windows.zip",
+          "source_asset": "rom.zip",
+          "platform": "windows",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 1094208264,
+          "sha256": "5d8331494c58fc445b61a8be73b58c4aa5ce24e531fa8af79d34667f4502f272",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom-windows.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom-windows.zip"
+        },
+        {
+          "name": "rom-windows-legacy.zip",
+          "source_asset": "rom.zip",
+          "platform": "windows-legacy",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 979301262,
+          "sha256": "0f955a1bbd25588564d466bf73b78cce41e50ffa0e1f13be2e2f6110be8d8b45",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom-windows-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom-windows-legacy.zip"
+        },
+        {
+          "name": "rom-linux.zip",
+          "source_asset": "rom.zip",
+          "platform": "linux",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 1215653782,
+          "sha256": "bf11617794325c261f406c1bde0f9377da5ac2bbff0f9f5e1cd1ffb380ba9b0f",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom-linux.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom-linux.zip"
+        },
+        {
+          "name": "rom-linux-arm64.zip",
+          "source_asset": "rom.zip",
+          "platform": "linux-arm64",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 1040556852,
+          "sha256": "3c3ef5e290336f035d659c1e84b1277004d33b959ca03b8c62a2934c5d8f3ea2",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom-linux-arm64.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom-linux-arm64.zip"
+        },
+        {
+          "name": "rom-linux-legacy.zip",
+          "source_asset": "rom.zip",
+          "platform": "linux-legacy",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 977715545,
+          "sha256": "459101a1a8d50c818e367255299d0587affd5a86adfb0dc34b86c913aed62a6b",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom-linux-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom-linux-legacy.zip"
+        },
+        {
+          "name": "rom-macos.zip",
+          "source_asset": "rom.zip",
+          "platform": "macos",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 1015521740,
+          "sha256": "708fba16d11e5eedc98237ad964f4cee3a43c032eaa2b31a1792b1b868f6335c",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom-macos.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom-macos.zip"
+        },
+        {
+          "name": "rom_a5-windows.zip",
+          "source_asset": "rom_a5.zip",
+          "platform": "windows",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 437445644,
+          "sha256": "d7cf2803d3b94026c3cbe4cabf422e5eae6d9252a933958406842a2ef850cedb",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_a5-windows.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_a5-windows.zip"
+        },
+        {
+          "name": "rom_a5-windows-legacy.zip",
+          "source_asset": "rom_a5.zip",
+          "platform": "windows-legacy",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 322538652,
+          "sha256": "70ee2bd5d2fc2427322fcbf7fe0586ea377cb768b3c844ce1a2fd71dfd98ce0a",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_a5-windows-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_a5-windows-legacy.zip"
+        },
+        {
+          "name": "rom_a5-linux.zip",
+          "source_asset": "rom_a5.zip",
+          "platform": "linux",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 558891162,
+          "sha256": "2765331362ced92675b882a78bc0dfe46d3fb4c713f216142758b1cc9ab63bb6",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_a5-linux.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_a5-linux.zip"
+        },
+        {
+          "name": "rom_a5-linux-arm64.zip",
+          "source_asset": "rom_a5.zip",
+          "platform": "linux-arm64",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 383794232,
+          "sha256": "c9a208562dc757926cd3a6ca2b9ad0d741a93e12a02388a9f9a39e058e946c01",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_a5-linux-arm64.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_a5-linux-arm64.zip"
+        },
+        {
+          "name": "rom_a5-linux-legacy.zip",
+          "source_asset": "rom_a5.zip",
+          "platform": "linux-legacy",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 320952935,
+          "sha256": "96d38d7de6dac5caacaf9dc51e8b4523624193e4b29606b947a30c9d3ecddd93",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_a5-linux-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_a5-linux-legacy.zip"
+        },
+        {
+          "name": "rom_a5-macos.zip",
+          "source_asset": "rom_a5.zip",
+          "platform": "macos",
+          "model": "Y1",
+          "type": "Type A",
+          "size": 358759103,
+          "sha256": "2ca159ed2bc934f7ec0834b20458460e0d27a0788617f4c1d0dd9a6be607aec3",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_a5-macos.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_a5-macos.zip"
+        },
+        {
+          "name": "rom_type_b-windows.zip",
+          "source_asset": "rom_type_b.zip",
+          "platform": "windows",
+          "model": "Y1",
+          "type": "Type B",
+          "size": 625961076,
+          "sha256": "19ddf305c14dc980f609a095c76b8389aa2009a8551eb2e4e5f6e74a99dfbb30",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_type_b-windows.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_type_b-windows.zip"
+        },
+        {
+          "name": "rom_type_b-windows-legacy.zip",
+          "source_asset": "rom_type_b.zip",
+          "platform": "windows-legacy",
+          "model": "Y1",
+          "type": "Type B",
+          "size": 511054092,
+          "sha256": "50e725124495a6d7899b32fef37947d7397e4ffde8eb2f5506535d407129d550",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_type_b-windows-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_type_b-windows-legacy.zip"
+        },
+        {
+          "name": "rom_type_b-linux.zip",
+          "source_asset": "rom_type_b.zip",
+          "platform": "linux",
+          "model": "Y1",
+          "type": "Type B",
+          "size": 747406594,
+          "sha256": "a9079c3df5a14528d00ec15265bbd5a80b8a7e623ac207d643ee99a362e47b3f",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_type_b-linux.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_type_b-linux.zip"
+        },
+        {
+          "name": "rom_type_b-linux-arm64.zip",
+          "source_asset": "rom_type_b.zip",
+          "platform": "linux-arm64",
+          "model": "Y1",
+          "type": "Type B",
+          "size": 572309664,
+          "sha256": "9c5b0308fbdef85b959bcead9e41bc6cf81fa0a2d59a00d90e89899dd3f41953",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_type_b-linux-arm64.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_type_b-linux-arm64.zip"
+        },
+        {
+          "name": "rom_type_b-linux-legacy.zip",
+          "source_asset": "rom_type_b.zip",
+          "platform": "linux-legacy",
+          "model": "Y1",
+          "type": "Type B",
+          "size": 509468375,
+          "sha256": "e59887670daace259b25a908be826c35e18a9acb246877d1b36122a3aaff53a4",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_type_b-linux-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_type_b-linux-legacy.zip"
+        },
+        {
+          "name": "rom_type_b-macos.zip",
+          "source_asset": "rom_type_b.zip",
+          "platform": "macos",
+          "model": "Y1",
+          "type": "Type B",
+          "size": 547274558,
+          "sha256": "caf10424d544ccf62890e1698bb4ea205aeef04bf965087013a17e174fe1f2c0",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_type_b-macos.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_type_b-macos.zip"
+        },
+        {
+          "name": "rom_y2-windows.zip",
+          "source_asset": "rom_y2.zip",
+          "platform": "windows",
+          "model": "Y2",
+          "type": "Stock",
+          "size": 753792985,
+          "sha256": "3abe314aa350729de936189de914222fc003c746c7b1250d9ccd56c96811f23e",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_y2-windows.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_y2-windows.zip"
+        },
+        {
+          "name": "rom_y2-windows-legacy.zip",
+          "source_asset": "rom_y2.zip",
+          "platform": "windows-legacy",
+          "model": "Y2",
+          "type": "Stock",
+          "size": 638885989,
+          "sha256": "48f18db26ee4456ff48071221a88c79d229f767279ff7434889394d042fc50f1",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_y2-windows-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_y2-windows-legacy.zip"
+        },
+        {
+          "name": "rom_y2-linux.zip",
+          "source_asset": "rom_y2.zip",
+          "platform": "linux",
+          "model": "Y2",
+          "type": "Stock",
+          "size": 875238503,
+          "sha256": "42f6fec65e9d55890536875b80c65f0b1bc10663648ec8cbe0bd6443a8ed80b3",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_y2-linux.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_y2-linux.zip"
+        },
+        {
+          "name": "rom_y2-linux-arm64.zip",
+          "source_asset": "rom_y2.zip",
+          "platform": "linux-arm64",
+          "model": "Y2",
+          "type": "Stock",
+          "size": 700141573,
+          "sha256": "31ee8932d5b468caff2522fd89f6936fb9d9a957f0ba85a9d48b98618b677550",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_y2-linux-arm64.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_y2-linux-arm64.zip"
+        },
+        {
+          "name": "rom_y2-linux-legacy.zip",
+          "source_asset": "rom_y2.zip",
+          "platform": "linux-legacy",
+          "model": "Y2",
+          "type": "Stock",
+          "size": 637300272,
+          "sha256": "eaf1d016865e4f360d57f21e6d83674db1a10c77b402731a5066d63af31a9129",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_y2-linux-legacy.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_y2-linux-legacy.zip"
+        },
+        {
+          "name": "rom_y2-macos.zip",
+          "source_asset": "rom_y2.zip",
+          "platform": "macos",
+          "model": "Y2",
+          "type": "Stock",
+          "size": 675106466,
+          "sha256": "61da606da374daa5216fc92ebf6ad3129b3ad079e64d82b39828acb80151c956",
+          "url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/rom_y2-macos.zip",
+          "fallback_url": "https://github.com/ryan-specter/solar-mirror/releases/download/20261130-0343/rom_y2-macos.zip"
+        }
+      ],
+      "original_assets": [
+        "app-release.apk",
+        "rom.zip",
+        "rom_a5.zip",
+        "rom_type_b.zip",
+        "rom_y2.zip"
+      ],
+      "stats_url": "https://github.com/y1-community/solar-mirror/releases/download/20261130-0343/stats.txt"
+    },
     {
       "tag": "20261129-2223",
       "title": "Portable Flashing Package: 20261129-2223",
