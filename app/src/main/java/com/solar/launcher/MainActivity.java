@@ -13460,11 +13460,13 @@ public class MainActivity extends Activity {
      * 2026-11-29 — Bluetooth hand-off, now the same route Y2-Rockbox Beta V2 qualifies.
      * Layman: open Android's own Bluetooth screen (pair, connect, forget) instead of a Solar
      * copy of it — exactly what Rockbox's Settings > Bluetooth does on this hardware.
-     * Tech: three rungs, first that works wins — (1) plain {@code ACTION_BLUETOOTH_SETTINGS}
-     * Intent, (2) root {@code am start} (Rockbox's {@code bluetooth_settings_func()} command,
-     * survives a pm-disabled/unexported Settings), (3) Solar's own BT screen so the row never
-     * dead-ends. Was: Intent plus WIRELESS_SETTINGS consolation and a failure toast.
-     * Reversal: delete the am/STATE_BLUETOOTH rungs.
+     * Tech: when the radio is off and su works (Y1/Y2) it is switched on from here first, then a
+     * fresh Settings process is launched — see {@link #powerOnBluetoothRadio()} and
+     * {@link #launchAndroidBluetoothSettings(boolean)}, whose rungs are Intent → root
+     * {@code am start} (Rockbox's {@code bluetooth_settings_func()} command, survives a
+     * pm-disabled/unexported Settings) → WIRELESS_SETTINGS → Solar's own BT screen so the row
+     * never dead-ends. Was: Intent plus WIRELESS_SETTINGS consolation and a failure toast.
+     * Reversal: delete the am/STATE_BLUETOOTH rungs and the radio warm-up.
      */
     private void openAndroidBluetoothSettings() {
         // 2026-08-05 — Y1/Y2 ROMs ship com.android.settings disabled (kiosk) or a lab session
@@ -13474,6 +13476,121 @@ public class MainActivity extends Activity {
         ensureAndroidSettingsEnabled();
         isIntentionalFocusLoss = true;
         beginExternalInputHandoff();
+        // 2026-11-29 — "it opens but enabling does nothing": Settings is opened while the radio
+        // is still OFF, so its process calls BluetoothAdapter.getDefaultAdapter() in the off
+        // state. On MTK KitKat (Y2) that singleton never re-binds {@code mService} (see
+        // BluetoothAdapterCompat) and the on/off toggle silently no-ops for the life of that
+        // process. Fix: switch the radio on from Solar's own healthy process first, then start
+        // a FRESH Settings process that boots with Bluetooth already up. Devices without su
+        // (A5) keep the old instant hand-off — their toggle works and a wait would only stall.
+        // Reversal: call launchAndroidBluetoothSettings(false) directly, as before this date.
+        final boolean radioOff = !isBluetoothPowerOn();
+        final boolean canRoot = RootShell.canRun();
+        if (!radioOff || !canRoot) {
+            launchAndroidBluetoothSettings(canRoot);
+            return;
+        }
+        Toast.makeText(this, getString(R.string.toast_bt_turning_on), Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean poweredOn = powerOnBluetoothRadio();
+                // #region agent log
+                try {
+                    org.json.JSONObject d = new org.json.JSONObject();
+                    d.put("poweredOn", poweredOn);
+                    d.put("adapterOn", isBluetoothRadioOn());
+                    DebugAgentLog.log(MainActivity.this, "MainActivity.powerOnBluetoothRadio",
+                            "radio warmed before settings hand-off", "H-BT4", d);
+                } catch (Exception ignored) {}
+                // #endregion
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing()) return;
+                        launchAndroidBluetoothSettings(true);
+                    }
+                });
+            }
+        }, "solar-bt-power-on").start();
+    }
+
+    /**
+     * 2026-11-29 — Switch the BT radio on before Android Settings opens.
+     * Layman: turn Bluetooth on from Solar so the Android Bluetooth screen starts with it
+     * already running, instead of relying on that screen's own toggle (dead on Y1/Y2 MTK).
+     * Tech: {@code adapter.enable()} goes through {@code mManagerService}, which stays bound
+     * even while the radio is off (unlike {@code mService}), so it works from this process;
+     * then root {@code pm enable com.android.bluetooth} + {@code svc bluetooth enable} for a
+     * kiosk pm-disabled stack. Then waits (up to 20 s, {@link #awaitBluetoothRadioOn}) for the
+     * stack to actually report STATE_ON. Blocking — call off the UI thread.
+     * Reversal: delete; launch Settings and let its toggle bind the radio itself.
+     */
+    private boolean powerOnBluetoothRadio() {
+        BluetoothAdapterCompat.repairIfPoisoned();
+        // 2026-11-29 — Wait for STATE_ON, not isBluetoothPowerOn(). That helper counts both
+        // STATE_TURNING_ON and the global bluetooth_on flag as "on", and the root nudge below
+        // sets that flag — so the old loop returned true a tick after enable() and Settings was
+        // launched with the radio still coming up, i.e. exactly the poisoned start this warm-up
+        // exists to avoid (screen opens, ON does nothing). Only a live stack makes the next
+        // Settings process bind its adapter.
+        // Reversal: poll isBluetoothPowerOn() as before this date.
+        if (isBluetoothRadioOn()) return true;
+        try {
+            BluetoothAdapter ba = BluetoothAdapter.getDefaultAdapter();
+            if (ba != null && !ba.isEnabled()) ba.enable();
+        } catch (Exception ignored) {}
+        RootShell.run("pm enable com.android.bluetooth; settings put global bluetooth_on 1; "
+                + "svc bluetooth enable");
+        return awaitBluetoothRadioOn(20);
+    }
+
+    /** True only when the stack reports STATE_ON — OFF and TURNING_ON both mean "not ready". */
+    private boolean isBluetoothRadioOn() {
+        try {
+            BluetoothAdapterCompat.repairIfPoisoned();
+            BluetoothAdapter ba = BluetoothAdapter.getDefaultAdapter();
+            return ba != null && ba.getState() == BluetoothAdapter.STATE_ON;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * 2026-11-29 — Blocking wait (off the UI thread) for a genuinely live radio.
+     * Layman: gives MTK's stack the seconds it needs before Settings is opened on top of it.
+     * Tech: 250 ms ticks, up to {@code seconds}; MTK KitKat advertises ON around 3–10 s.
+     * Reversal: delete; single isBluetoothPowerOn() check as before this date.
+     */
+    private boolean awaitBluetoothRadioOn(int seconds) {
+        final int ticks = Math.max(4, seconds * 4);
+        for (int i = 0; i < ticks; i++) {
+            if (isBluetoothRadioOn()) return true;
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return isBluetoothRadioOn();
+    }
+
+    /**
+     * 2026-11-29 — Launch Android's Bluetooth screen in a process that starts with the radio on.
+     * Layman: open a fresh copy of Android Settings, not one that was already poisoned by being
+     * started while Bluetooth was off.
+     * Tech: rungs — (1) root {@code am force-stop com.android.settings} so the next launch is a
+     * new process whose BluetoothAdapter binds to the live radio, (2) plain
+     * {@code ACTION_BLUETOOTH_SETTINGS} Intent, (3) Rockbox's root {@code am start} command,
+     * (4) {@code ACTION_WIRELESS_SETTINGS}, (5) Solar's own BT screen so the row never
+     * dead-ends. Main thread only.
+     * Reversal: drop the force-stop and keep the Intent rungs.
+     */
+    private void launchAndroidBluetoothSettings(boolean forceFreshSettings) {
+        if (forceFreshSettings) {
+            RootShell.run("am force-stop com.android.settings");
+        }
         Intent intent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
@@ -19562,7 +19679,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
     }
 
     private boolean runSuCommandSilently(String command) {
-        for (String su : new String[] {"/system/xbin/su", "su"}) {
+        for (String su : SuPaths.available()) {
             java.io.DataOutputStream os = null;
             Process process = null;
             try {
